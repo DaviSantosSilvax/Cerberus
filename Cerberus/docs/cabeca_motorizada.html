@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabeça motorizada do Cerberus</title>
+<meta name="claude:search" content="Guia ilustrado e checklist de compras para montar uma cabeça robótica que gira e inclina, com display de rosto e câmera. Tem três planos de custo (mínimo com um ESP32, completo com ESP32 dedicado e servos DS3218MG, e 360° com motor de passo) que trocam os itens da lista, mais a montagem em corte, o diagrama de ligações e uma simulação vista de cima da cabeça seguindo uma pessoa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1418);--ink:light-dark(#0f1d24,#e3eef2);--mut:light-dark(#4f636d,#93a8b2);--acc:light-dark(#007f96,#37E4FF);--card:light-dark(#eef6f8,#122027);--line:light-dark(#d2e2e8,#1f323b);--stage:#0e171c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:19px;line-height:1.2}
+p{margin:0 0 1em;max-width:70ch}
+code{font-size:.92em;background:var(--card);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.dark code{background:#1a2a32;color:#e3eef2}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.dark{background:var(--stage);color:#e3eef2}
+.dark p{color:#b9cad2}
+.dark .lead{font-size:18px;color:#cfe0e6}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figure svg{display:block;width:100%;height:auto}
+.wide svg{min-width:680px}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:80ch}
+.dark figcaption{color:#93a8b2}
+nav.scroll{display:flex;gap:18px;margin-top:18px;font-size:15px}
+nav a{color:#37E4FF;text-decoration:none;flex:none;padding:10px 0}
+nav a:hover{text-decoration:underline}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:14px;color:var(--mut)}
+
+/* faixas de custo */
+.tiers{display:grid;gap:14px;margin:22px 0 8px}
+.tier{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:6px 18px;align-items:center}
+@media(max-width:640px){.tier{grid-template-columns:minmax(0,1fr)}}
+.tier b{font-family:"Space Grotesk",sans-serif;font-size:17px;display:block}
+.tier small{font-size:14px;color:var(--mut);display:block;line-height:1.35}
+.bar{display:flex;align-items:center;gap:12px}
+.bar i{display:block;height:34px;border-radius:6px;background:light-dark(#c9d6dc,#2a3b44);flex:none}
+.bar span{font-family:"Space Grotesk",sans-serif;font-size:18px;white-space:nowrap}
+.tier.pick i{background:var(--acc)}
+.tier.pick b{color:var(--acc)}
+
+/* planos */
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:18px}
+.plan{display:grid;gap:6px;align-content:start;text-align:left;padding:16px;border-radius:14px;height:auto;background:var(--card);border:2px solid transparent;font-weight:400}
+.plan b{font:700 20px "Space Grotesk",sans-serif}
+.plan b em{font:600 13px Inter,sans-serif;font-style:normal;color:var(--acc);margin-left:8px}
+.plan small{font-size:14px;color:var(--mut);line-height:1.35}
+.plan .pb{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}
+.plan .pb i{display:block;height:100%;background:light-dark(#9fb3bc,#4a5f69)}
+.plan .pv{font:700 24px "Space Grotesk",sans-serif}
+.plan[aria-pressed=true]{border-color:var(--acc)}
+.plan[aria-pressed=true] .pb i{background:var(--acc)}
+.plan[aria-pressed=true] b{color:var(--acc)}
+.pdesc{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 24px}
+.pdesc p{margin:0;font-size:15px}
+/* checklist */
+.sum{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:2px solid var(--line);padding:12px 0;margin-top:18px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.sum strong{font-family:"Space Grotesk",sans-serif;font-size:clamp(24px,3.4vw,34px);color:var(--acc)}
+.sum .grow{flex:1 1 220px}
+.sum label{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;min-height:44px;cursor:pointer}
+.sum input,.item input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.group{margin-top:26px}
+.group>h3{font-size:21px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.group>h3 span{font:600 15px Inter,sans-serif;color:var(--mut)}
+.items{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.item{display:grid;grid-template-columns:44px 56px minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border-radius:12px;padding:10px 14px 10px 4px}
+.item label{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+.item svg{width:56px;height:38px}
+.item b{font-size:16px}
+.item .q{color:var(--acc);font-weight:600;margin-left:6px;font-size:15px}
+.item p{margin:2px 0 0;font-size:14px;color:var(--mut);max-width:none}
+.item .tag{display:inline-block;font-size:13px;font-weight:600;border:1.5px solid var(--line);border-radius:999px;padding:0 8px;margin-left:6px;color:var(--mut)}
+.item .pr{font-family:"Space Grotesk",sans-serif;font-size:17px;white-space:nowrap;text-align:right}
+.item.done{opacity:.55}
+.item.done b{text-decoration:line-through}
+.item.off{display:none}
+@media(max-width:600px){.item{grid-template-columns:44px minmax(0,1fr) auto}.item svg{display:none}}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}
+.acts .main{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#04191e)}
+#copyMsg{font-size:14px;color:var(--mut)}
+
+/* fluxo */
+.flow{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:18px 0 0}
+.flow li{flex:1 1 150px;background:var(--card);border-radius:12px;padding:14px 16px;position:relative}
+.flow b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px;margin-bottom:4px}
+.flow span{font-size:14px;color:var(--mut)}
+.flow li:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--acc);font-weight:700;z-index:1}
+
+/* simulação */
+.sim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;margin-top:20px}
+@media(max-width:760px){.sim{grid-template-columns:minmax(0,1fr)}}
+.sim svg{background:#0a1216;border-radius:16px;width:100%;height:auto;display:block;cursor:crosshair;touch-action:none}
+.ctl{display:grid;gap:16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{background:#122027;color:#e3eef2;border-color:#2a3b44}
+.seg button[aria-pressed=true]{background:#37E4FF;border-color:#37E4FF;color:#04191e}
+.lbl{font-weight:600;font-size:15px;display:block;margin-bottom:6px}
+input[type=range]{width:100%;height:44px;accent-color:#37E4FF}
+.read{background:#122027;border-radius:12px;padding:14px 16px;display:grid;gap:6px;font-size:15px}
+.read div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.read strong{font-family:"Space Grotesk",sans-serif;font-size:17px}
+.msg{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#37E4FF;overflow-wrap:anywhere}
+
+ol.steps{padding-left:1.3em;margin:16px 0 0;display:grid;gap:12px;max-width:80ch}
+ol.steps li::marker{color:var(--acc);font-weight:700;font-family:"Space Grotesk",sans-serif}
+.warn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:20px}
+.warn div{border-top:3px solid #37E4FF;padding-top:12px}
+.warn p{font-size:15px}
+footer{font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="band dark">
+<div class="in">
+  <h1>Cabeça motorizada do Cerberus</h1>
+  <p class="lead">Dois servos digitais DS3218MG giram (270°) e inclinam a cabeça inteira, com câmera e rosto. Quem manda neles é um segundo ESP32, só para os motores, que fica parado na base. O ESP32 do rosto continua como está. Tudo monta sem solda.</p>
+  <div class="scroll wide">
+  <figure>
+  <svg viewBox="0 0 900 640" role="img" aria-label="Vista em corte da cabeça do Cerberus: câmera no topo, display com o rosto e ESP32 principal dentro da cabeça, servo de inclinar no suporte em U, rolamento giratório, e na base o servo de giro, a fonte 5V, o capacitor e o ESP32 dos motores.">
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a066"/><stop offset="1" stop-color="#a86f3c"/></linearGradient>
+      <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34444f"/><stop offset="1" stop-color="#151d23"/></linearGradient>
+      <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#08262f"/><stop offset="1" stop-color="#03090b"/></linearGradient>
+      <linearGradient id="alu" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e3e9ed"/><stop offset="1" stop-color="#97a3ab"/></linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#37E4FF"/></marker>
+    </defs>
+    <rect width="900" height="640" fill="#0e171c"/>
+    <rect y="578" width="900" height="62" fill="#0a1115"/>
+    <ellipse cx="450" cy="580" rx="250" ry="12" fill="#000" opacity=".45"/>
+
+    <path d="M284 520 C 240 520, 230 600, 150 600" stroke="#2b3035" stroke-width="7" fill="none"/>
+    <rect x="182" y="572" width="22" height="14" rx="3" fill="#3a4148"/><rect x="188" y="569" width="10" height="5" rx="1" fill="#ff5a5f"/>
+    <rect x="116" y="590" width="36" height="20" rx="4" fill="#2b3035"/>
+    <path d="M116 595 H104 M116 605 H104" stroke="#9aa6ae" stroke-width="3"/>
+
+    <rect x="250" y="440" width="400" height="138" rx="10" fill="url(#wood)"/>
+    <rect x="250" y="440" width="400" height="10" rx="5" fill="#ebbb85"/>
+    <rect x="268" y="462" width="364" height="102" rx="6" fill="#1a120a" stroke="#f0c38f" stroke-dasharray="6 5" stroke-width="1.5"/>
+
+    <rect x="284" y="498" width="84" height="52" rx="5" fill="#2b3035" stroke="#4a5258"/>
+    <text x="326" y="529" fill="#c9d1d6" font-size="13" text-anchor="middle" font-family="Inter,sans-serif">5V 10A</text>
+    <path d="M368 508 C 385 508, 395 500, 410 500" stroke="#ff5a5f" stroke-width="3" fill="none"/>
+    <path d="M538 522 C 520 522, 505 497, 490 497" stroke="#ffa630" stroke-width="3" fill="none"/>
+    <path d="M368 540 C 420 562, 520 562, 560 552" stroke="#8a96a0" stroke-width="3" fill="none"/>
+    <path d="M600 506 C 600 480, 560 470, 552 446" stroke="#ffa630" stroke-width="3" fill="none"/>
+
+    <rect x="444" y="434" width="12" height="36" fill="url(#alu)"/>
+    <rect x="398" y="478" width="104" height="8" rx="2" fill="#2c2c2c"/>
+    <rect x="410" y="468" width="80" height="50" rx="4" fill="#1b1b1b"/>
+    <text x="450" y="507" fill="#8d959b" font-size="12" text-anchor="middle" font-family="Inter,sans-serif">DS3218</text>
+    <rect x="505" y="524" width="16" height="30" rx="3" fill="#2457c9"/>
+    <rect x="515" y="524" width="4" height="30" fill="#c9d6f2"/>
+
+    <rect x="534" y="502" width="86" height="54" rx="3" fill="#2f6b3c"/>
+    <rect x="538" y="505" width="78" height="8" rx="1" fill="#1f8a4a"/><rect x="538" y="545" width="78" height="8" rx="1" fill="#1f8a4a"/>
+    <rect x="550" y="516" width="54" height="26" rx="2" fill="#1d3c8c"/>
+    <rect x="566" y="521" width="16" height="16" rx="1" fill="#b9c2c8"/>
+
+    <rect x="338" y="424" width="224" height="16" rx="4" fill="url(#alu)"/>
+    <line x1="342" y1="432" x2="558" y2="432" stroke="#6d7880" stroke-width="2"/>
+    <g fill="#5d6870"><circle cx="360" cy="432" r="3"/><circle cx="390" cy="432" r="3"/><circle cx="420" cy="432" r="3"/><circle cx="480" cy="432" r="3"/><circle cx="510" cy="432" r="3"/><circle cx="540" cy="432" r="3"/></g>
+    <rect x="352" y="410" width="196" height="14" rx="4" fill="#3b4852"/>
+
+    <path d="M416 412 V318 H432 V396 H468 V318 H484 V412 Z" fill="url(#alu)"/>
+    <rect x="484" y="306" width="58" height="34" rx="3" fill="#1b1b1b" stroke="#3a3a3a"/>
+    <text x="513" y="328" fill="#8d959b" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">DS3218</text>
+    <circle cx="424" cy="324" r="5" fill="#6d7880"/>
+
+    <path d="M372 392 A 88 18 0 0 0 528 392" stroke="#37E4FF" stroke-width="3" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="540" y="374" fill="#37E4FF" font-size="15" font-family="Inter,sans-serif" font-weight="600">gira 270°</text>
+
+    <path d="M592 300 C 628 340, 618 385, 590 402 S 555 414 548 416" stroke="#8a96a0" stroke-width="7" fill="none" stroke-linecap="round"/>
+
+    <path d="M318 134 L338 66 L386 116 Z" fill="#26323b"/>
+    <path d="M582 134 L562 66 L514 116 Z" fill="#26323b"/>
+    <rect x="290" y="108" width="320" height="214" rx="36" fill="url(#shell)" stroke="#40505c" stroke-width="2"/>
+    <rect x="318" y="136" width="264" height="162" rx="12" fill="#04080a"/>
+    <rect x="328" y="146" width="244" height="142" rx="6" fill="url(#scr)"/>
+    <g stroke="#37E4FF" fill="none" stroke-width="6" stroke-linecap="round" filter="url(#glow)" opacity=".7">
+      <rect x="380" y="176" width="40" height="56" rx="18"/><rect x="480" y="176" width="40" height="56" rx="18"/><path d="M420 256 Q450 278 480 256"/>
+    </g>
+    <g stroke="#37E4FF" fill="none" stroke-width="6" stroke-linecap="round">
+      <rect x="380" y="176" width="40" height="56" rx="18"/><rect x="480" y="176" width="40" height="56" rx="18"/><path d="M420 256 Q450 278 480 256"/>
+    </g>
+    <rect x="393" y="192" width="14" height="24" rx="7" fill="#37E4FF"/>
+    <rect x="493" y="192" width="14" height="24" rx="7" fill="#37E4FF"/>
+
+    <rect x="440" y="102" width="20" height="10" fill="#9aa6ae"/>
+    <rect x="404" y="56" width="92" height="50" rx="14" fill="#e8edf0"/>
+    <rect x="404" y="92" width="92" height="14" rx="7" fill="#c3ccd2"/>
+    <circle cx="450" cy="80" r="18" fill="#0b0f12" stroke="#7d8a94" stroke-width="4"/>
+    <circle cx="450" cy="80" r="7" fill="#1f3f70"/>
+    <circle cx="446" cy="76" r="2.5" fill="#fff" opacity=".8"/>
+    <circle cx="482" cy="68" r="3" fill="#37E4FF"/>
+
+    <path d="M638 168 A 70 70 0 0 1 638 272" stroke="#37E4FF" stroke-width="3" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="654" y="226" fill="#37E4FF" font-size="15" font-family="Inter,sans-serif" font-weight="600">inclina</text>
+
+    <g font-family="Inter,sans-serif">
+      <g stroke="#5f7380" stroke-width="1.5">
+        <path d="M234 80 H400"/><path d="M234 210 H324"/><path d="M234 356 H414"/><path d="M234 432 H336"/><path d="M234 492 H396"/><path d="M234 548 L282 538"/><path d="M180 600 L190 588"/>
+        <path d="M544 327 H666"/><path d="M606 394 L666 402"/><path d="M622 527 H666"/><path d="M513 556 V594"/>
+      </g>
+      <g fill="#e3eef2" font-size="15" font-weight="600" text-anchor="end">
+        <text x="228" y="78">Câmera IP</text><text x="228" y="208">Display TFT</text><text x="228" y="354">Suporte pan-tilt</text><text x="228" y="430">Rolamento giratório</text><text x="228" y="490">Servo de giro</text><text x="228" y="546">Fonte 5V 10A</text><text x="172" y="626">Interruptor</text>
+      </g>
+      <g fill="#8fa3ad" font-size="13" text-anchor="end">
+        <text x="228" y="96">os olhos</text><text x="228" y="226">o rosto, com o ESP32 atrás</text><text x="228" y="372">alumínio</text><text x="228" y="448">segura todo o peso</text><text x="228" y="508">DS3218MG 270°</text><text x="228" y="564">de tomada, plugue P4</text>
+      </g>
+      <g fill="#e3eef2" font-size="15" font-weight="600">
+        <text x="672" y="325">Servo de inclinar</text><text x="672" y="400">Cabo flexível</text><text x="672" y="525">ESP32 dos motores</text>
+        <text x="513" y="612" text-anchor="middle">Capacitor 1000 µF</text>
+      </g>
+      <g fill="#8fa3ad" font-size="13">
+        <text x="672" y="343">DS3218MG 180°</text><text x="672" y="418">5V, GND e 1 sinal sobem</text><text x="672" y="543">na placa de bornes</text>
+      </g>
+    </g>
+  </svg>
+  <figcaption>Vista em corte (tracejado = interior da base). Tudo acima do rolamento gira junto; a base, com a fonte e o ESP32 dos motores, fica parada.</figcaption>
+  </figure>
+  </div>
+  <nav class="scroll" aria-label="Seções">
+    <a href="#compras">Planos e compras</a><a href="#ligacoes">Ligações</a><a href="#montagem">Montagem</a><a href="#simulacao">Simulação</a><a href="#fluxo">Software</a><a href="#cuidados">Cuidados</a>
+  </nav>
+</div>
+</header>
+
+<section class="band" id="compras">
+<div class="in">
+  <h2>Escolha o plano e marque o que já tem</h2>
+  <p>Cada plano troca as peças da lista de compras. Marque o que você já tem ou já comprou e o total mostra quanto ainda falta gastar. As marcações ficam salvas neste navegador e valem para os três planos.</p>
+  <div class="plans" id="plans" role="group" aria-label="Plano"></div>
+  <div class="pdesc" id="pdesc"></div>
+  <div class="sum">
+    <div class="grow"><div class="note" id="sumLbl">Falta comprar</div><strong id="tot">—</strong> <span class="note" id="cnt"></span></div>
+    <label id="dedWrap"><input type="checkbox" id="ded"> Com ESP32 só para o motor</label>
+  </div>
+  <div id="list"></div>
+  <div class="acts">
+    <button type="button" class="main" id="copy">Copiar lista do que falta</button>
+    <button type="button" id="reset">Desmarcar tudo</button>
+    <span id="copyMsg" aria-live="polite"></span>
+  </div>
+  <p class="note" style="margin-top:14px">Preços aproximados de lojas online brasileiras em dezembro de 2026. Confira antes de comprar. Os desenhos, o diagrama e a montagem desta página mostram o plano Completo.</p>
+</div>
+</section>
+
+<section class="band dark" id="ligacoes">
+<div class="in">
+  <h2>Ligações: dois trilhos de energia e um fio de sinal por servo</h2>
+  <p>A fonte passa pelo interruptor e alimenta dois trilhos (+5V e GND), feitos com cabo grosso e emendados com Wago. Tudo pega energia deles. O ESP32 dos motores manda o sinal no GPIO 18 (giro) e no GPIO 19 (inclinação), que são pinos sem nenhuma pegadinha no boot.</p>
+  <div class="scroll wide">
+  <figure>
+  <svg viewBox="0 0 900 500" role="img" aria-label="Diagrama de ligações: fonte 5V passa pelo interruptor e alimenta os trilhos +5V e GND; capacitor, ESP32 dos motores, servo de giro, servo de inclinar e ESP32 principal ligam nos trilhos; GPIO 18 vai ao servo de giro e GPIO 19 ao servo de inclinar.">
+    <rect width="900" height="500" rx="16" fill="#0a1216"/>
+    <g font-family="Inter,sans-serif">
+    <path d="M200 80 H870" stroke="#ff5a5f" stroke-width="6"/>
+    <path d="M230 440 H870" stroke="#8a96a0" stroke-width="6"/>
+    <text x="206" y="64" fill="#ff8a8d" font-size="15" font-weight="600">trilho +5V</text>
+    <text x="236" y="470" fill="#b9cad2" font-size="15" font-weight="600">trilho GND comum</text>
+    <text x="300" y="64" fill="#8fa3ad" font-size="13">cabo 0,75 mm² · cada bolinha é um Wago</text>
+
+    <path d="M30 250 H6" stroke="#3a4148" stroke-width="7"/>
+    <rect x="30" y="200" width="120" height="100" rx="10" fill="#2b3035" stroke="#4a5258"/>
+    <text x="90" y="240" fill="#e3eef2" font-size="16" font-weight="600" text-anchor="middle">Fonte</text>
+    <text x="90" y="262" fill="#b9cad2" font-size="14" text-anchor="middle">5V 10A</text>
+    <path d="M150 225 H166" stroke="#ff5a5f" stroke-width="5"/>
+    <path d="M166 225 L188 212" stroke="#ff5a5f" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="166" cy="225" r="3.5" fill="#ff5a5f"/><circle cx="190" cy="225" r="3.5" fill="#ff5a5f"/>
+    <path d="M190 225 H200 V80" stroke="#ff5a5f" stroke-width="5" fill="none"/>
+    <text x="178" y="196" fill="#8fa3ad" font-size="12" text-anchor="middle">interruptor</text>
+    <path d="M150 275 H230 V440" stroke="#8a96a0" stroke-width="5" fill="none"/>
+
+    <path d="M262 80 V215" stroke="#ff5a5f" stroke-width="4"/>
+    <path d="M262 265 V440" stroke="#8a96a0" stroke-width="4"/>
+    <rect x="248" y="215" width="28" height="50" rx="4" fill="#2457c9"/>
+    <rect x="268" y="215" width="6" height="50" fill="#c9d6f2"/>
+    <text x="262" y="292" fill="#8fa3ad" font-size="12" text-anchor="middle">1000 µF</text>
+
+    <path d="M330 200 V80" stroke="#ff5a5f" stroke-width="4"/>
+    <path d="M330 310 V440" stroke="#8a96a0" stroke-width="4"/>
+    <rect x="300" y="200" width="140" height="110" rx="6" fill="#2f6b3c"/>
+    <rect x="316" y="214" width="108" height="82" rx="4" fill="#1d3c8c"/>
+    <text x="330" y="232" fill="#fff" font-size="12" text-anchor="middle">VIN</text>
+    <text x="330" y="290" fill="#fff" font-size="12" text-anchor="middle">GND</text>
+    <text x="418" y="234" fill="#fff" font-size="12" text-anchor="end">GPIO 18</text>
+    <text x="418" y="284" fill="#fff" font-size="12" text-anchor="end">GPIO 19</text>
+    <text x="370" y="334" fill="#e3eef2" font-size="14" font-weight="600" text-anchor="middle">ESP32 dos motores</text>
+    <text x="370" y="352" fill="#8fa3ad" font-size="12" text-anchor="middle">na base, placa de bornes</text>
+
+    <path d="M440 230 H460 V190 H480" stroke="#ffa630" stroke-width="4" fill="none"/>
+    <path d="M510 160 V80" stroke="#ff5a5f" stroke-width="4"/>
+    <path d="M590 220 V440" stroke="#b07a4a" stroke-width="4"/>
+    <rect x="480" y="160" width="140" height="60" rx="5" fill="#1b1b1b" stroke="#3a3a3a"/>
+    <text x="550" y="186" fill="#e3eef2" font-size="14" font-weight="600" text-anchor="middle">Servo de giro</text>
+    <text x="550" y="205" fill="#8fa3ad" font-size="12" text-anchor="middle">DS3218MG 270°</text>
+
+    <path d="M440 280 H584 a6 6 0 0 1 12 0 H714 a6 6 0 0 1 12 0 H750 V190 H770" stroke="#ffa630" stroke-width="4" fill="none"/>
+    <text x="520" y="272" fill="#ffc06a" font-size="12" text-anchor="middle">sinal (sobe pelo cabo)</text>
+
+    <rect x="680" y="128" width="200" height="270" rx="14" fill="none" stroke="#37E4FF" stroke-dasharray="6 6" stroke-width="1.5"/>
+    <text x="780" y="392" fill="#37E4FF" font-size="13" font-weight="600" text-anchor="middle">cabeça (gira)</text>
+    <path d="M790 165 V80" stroke="#ff5a5f" stroke-width="4"/>
+    <path d="M845 210 V440" stroke="#b07a4a" stroke-width="4"/>
+    <rect x="770" y="165" width="90" height="45" rx="5" fill="#1b1b1b" stroke="#3a3a3a"/>
+    <text x="815" y="186" fill="#e3eef2" font-size="13" font-weight="600" text-anchor="middle">Inclinar</text>
+    <text x="815" y="202" fill="#8fa3ad" font-size="11" text-anchor="middle">DS3218MG</text>
+
+    <path d="M720 300 V80" stroke="#ff5a5f" stroke-width="4"/>
+    <path d="M780 370 V440" stroke="#8a96a0" stroke-width="4"/>
+    <rect x="700" y="300" width="130" height="70" rx="6" fill="#1d3c8c"/>
+    <text x="765" y="330" fill="#fff" font-size="13" font-weight="600" text-anchor="middle">ESP32 principal</text>
+    <text x="765" y="348" fill="#c9d6f2" font-size="11" text-anchor="middle">display, mic, som</text>
+
+    <g fill="#ff5a5f"><circle cx="262" cy="80" r="6"/><circle cx="330" cy="80" r="6"/><circle cx="510" cy="80" r="6"/><circle cx="720" cy="80" r="6"/><circle cx="790" cy="80" r="6"/></g>
+    <g fill="#8a96a0"><circle cx="262" cy="440" r="6"/><circle cx="330" cy="440" r="6"/><circle cx="590" cy="440" r="6"/><circle cx="780" cy="440" r="6"/><circle cx="845" cy="440" r="6"/></g>
+    </g>
+  </svg>
+  <figcaption>Fios que cruzam a borda tracejada sobem pelo cabo flexível: +5V, GND e o sinal do servo de inclinar. Onde o laranja dá um pulinho, ele só passa por cima. Cabo dos servos: vermelho +5V, marrom GND, laranja sinal. O segundo capacitor vai junto do servo de inclinar, dentro da cabeça.</figcaption>
+  </figure>
+  </div>
+</div>
+</section>
+
+<section class="band" id="montagem">
+<div class="in">
+  <h2>Montagem, de baixo para cima</h2>
+  <ol class="steps">
+    <li><b>Teste na bancada primeiro:</b> fonte, interruptor e adaptador P4 com borne. Meça com o multímetro (cerca de 5V, + e − no lugar certo). Encaixe o ESP32 novo na placa de bornes, grave um código de teste pelo USB e veja cada servo mexer antes de montar qualquer coisa.</li>
+    <li><b>Base:</b> parafuse o servo de giro no centro da caixa, eixo para cima. Ao lado, prenda a fonte, a placa de bornes com o ESP32 dos motores, os Wago e um capacitor (espaçadores ou velcro).</li>
+    <li><b>Rolamento e prato:</b> parafuse o rolamento centralizado no eixo, depois um disco de MDF por cima dele, e prenda o braço metálico do servo no centro do disco. O rolamento carrega o peso; o servo só empurra.</li>
+    <li><b>Pescoço:</b> monte o kit pan-tilt no disco, com o servo de inclinar preso nele.</li>
+    <li><b>Cabeça:</b> fixe a caixa da cabeça no suporte de inclinação. Display na frente, câmera em cima, e dentro o ESP32 principal, o microfone, o alto-falante e o segundo capacitor.</li>
+    <li><b>Fios que giram:</b> 5V, GND e o sinal do servo de inclinar sobem juntos numa espiral, com uma volta de folga (mais o cabo da câmera, se ela não for ligada no trilho). Os servos entram por extensores cortados ao meio, então o cabo deles fica intacto. Antes de apertar a cabeça, mande os servos para o centro e encaixe olhando para a frente.</li>
+  </ol>
+</div>
+</section>
+
+<section class="band dark" id="simulacao">
+<div class="in">
+  <h2>A cabeça segue quem a câmera vê</h2>
+  <p>Vista de cima. O cone azul é o que a câmera enxerga. Arraste o controle (ou toque no desenho) para mover a pessoa. Quando ela entra no cone, o reconhecimento calcula <code>olhar.x</code> e a cabeça gira até centralizá-la. Sem ninguém à vista, ela patrulha. A inclinação faz o mesmo com <code>olhar.y</code>.</p>
+  <div class="sim">
+    <svg id="top" viewBox="0 0 420 340" role="img" aria-label="Simulação vista de cima: a cabeça gira em direção à pessoa quando ela está no campo de visão da câmera.">
+      <defs>
+        <radialGradient id="tb" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#e2ab70"/><stop offset="1" stop-color="#a86f3c"/></radialGradient>
+      </defs>
+      <circle cx="210" cy="175" r="150" fill="none" stroke="#1f323b" stroke-dasharray="3 6"/>
+      <path id="dead" fill="#ff5a5f" opacity=".22"/>
+      <text id="deadT" fill="#ff8a8d" font-size="13" text-anchor="middle" font-family="Inter,sans-serif">não alcança</text>
+      <circle cx="210" cy="175" r="72" fill="url(#tb)"/>
+      <circle cx="210" cy="175" r="56" fill="none" stroke="#c8d0d5" stroke-width="5" opacity=".8"/>
+      <g id="head">
+        <path id="fov" fill="#37E4FF" opacity=".16"/>
+        <rect x="165" y="150" width="90" height="56" rx="18" fill="#26323b" stroke="#40505c" stroke-width="2"/>
+        <rect x="172" y="144" width="76" height="10" rx="3" fill="#04080a"/>
+        <rect x="192" y="128" width="36" height="20" rx="6" fill="#e8edf0"/>
+        <circle cx="210" cy="130" r="5" fill="#0b0f12"/>
+      </g>
+      <g id="person">
+        <circle r="13" fill="#ffa630"/>
+        <circle r="5" cy="-2" fill="#0e171c" opacity=".35"/>
+      </g>
+      <text x="210" y="22" fill="#8fa3ad" font-size="13" text-anchor="middle" font-family="Inter,sans-serif">frente</text>
+    </svg>
+    <div class="ctl">
+      <div>
+        <span class="lbl">Modo</span>
+        <div class="seg" id="modes">
+          <button type="button" id="m-seguir" data-m="seguir" aria-pressed="true">Seguir pessoa</button>
+          <button type="button" id="m-patrulha" data-m="patrulha" aria-pressed="false">Só patrulha</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl">Compare o servo de giro</span>
+        <div class="seg" id="motors">
+          <button type="button" id="mt-270" data-mt="270" aria-pressed="true">DS3218MG, 270°</button>
+          <button type="button" id="mt-180" data-mt="180" aria-pressed="false">Servo comum, 180°</button>
+        </div>
+      </div>
+      <div>
+        <label class="lbl" for="pessoa">Posição da pessoa no quarto</label>
+        <input type="range" id="pessoa" min="-180" max="180" step="1" value="55">
+      </div>
+      <div class="read">
+        <div><span>Ângulo da cabeça</span><strong id="rH">0°</strong></div>
+        <div><span><code>olhar.x</code> (da câmera)</span><strong id="rO">—</strong></div>
+        <div><span>Estado</span><strong id="rS">—</strong></div>
+        <div class="msg" id="rM"></div>
+      </div>
+      <p class="note" style="color:#93a8b2">A área vermelha é o que a câmera não consegue ver nem com a cabeça virada ao máximo.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="fluxo">
+<div class="in">
+  <h2>Do que a câmera vê até o motor girar</h2>
+  <p>Quase tudo já existe no projeto: o reconhecimento já calcula <code>olhar</code> (x e y) e o MQTT já está rodando. Falta o tópico novo, a lógica de seguir e patrulhar no Cerberus-Py e o firmware do ESP32 dos motores.</p>
+  <ol class="flow">
+    <li><b>Câmera IP</b><span>stream RTSP pelo go2rtc</span></li>
+    <li><b>Reconhecimento</b><span>acha o rosto e calcula <code>olhar.x</code> e <code>olhar.y</code></span></li>
+    <li><b>Cerberus-Py</b><span>decide: seguir, patrulhar ou olhar por vontade própria</span></li>
+    <li><b>MQTT</b><span><code>cerberus/cabeca/girar</code> com pan e tilt</span></li>
+    <li><b>ESP32 dos motores</b><span>gera os pulsos nos GPIO 18 e 19</span></li>
+    <li><b>Servos</b><span>a cabeça gira e inclina</span></li>
+  </ol>
+</div>
+</section>
+
+<section class="band dark" id="cuidados">
+<div class="in">
+  <h2>Quatro cuidados que evitam dor de cabeça</h2>
+  <div class="warn">
+    <div><h3>GND de tudo junto</h3><p>Fonte, os dois ESP32 e os dois servos no mesmo trilho de GND. Sem isso o sinal do servo não tem referência e ele treme ou nem mexe.</p></div>
+    <div><h3>Energia da placa pelo borne de 5V</h3><p>O conector P4 das placas de bornes costuma pedir 6,5 V ou mais. Ligue o +5V no borne marcado 5V ou VIN, não no P4 dela.</p></div>
+    <div><h3>Câmera: confira a fonte dela</h3><p>Se a câmera usa carregador USB de 5V, ligue-a no trilho com o adaptador USB com borne (a fonte de 10A aguenta). Se usa 12V, mantenha a fonte dela e passe o cabo junto pela espiral.</p></div>
+    <div><h3>Limite e suavize no código</h3><p>Trave o giro em ±130° e a inclinação em uns ±35°, e mova poucos graus por vez. Giro brusco sacode a câmera, borra a imagem e atrapalha o reconhecimento.</p></div>
+  </div>
+</div>
+</section>
+
+<footer class="band dark" style="padding-block:20px;border-top:1px solid #1f323b">
+<div class="in">Projeto Cerberus · guia da cabeça motorizada</div>
+</footer>
+
+<script>
+{
+const ic = {
+  ds:'<rect x="4" y="20" width="64" height="7" rx="2" fill="#2c2c2c"/><rect x="14" y="12" width="44" height="30" rx="3" fill="#1b1b1b"/><rect x="31" y="3" width="10" height="10" fill="#b9c2c8"/>',
+  pt:'<path d="M14 44 H58 M22 44 V20 H50 V44" stroke="#a8b3ba" stroke-width="5" fill="none"/><path d="M28 20 V6 H44 V20" stroke="#cfd6da" stroke-width="4" fill="none"/>',
+  ls:'<ellipse cx="36" cy="28" rx="32" ry="10" fill="#a8b3ba"/><ellipse cx="36" cy="22" rx="32" ry="10" fill="#d6dde1"/><ellipse cx="36" cy="22" rx="18" ry="5" fill="#8a96a0"/>',
+  esp:'<rect x="10" y="8" width="52" height="32" rx="3" fill="#1d3c8c"/><rect x="28" y="14" width="18" height="18" rx="2" fill="#b9c2c8"/><path d="M14 8 V4 M20 8 V4 M26 8 V4 M32 8 V4 M38 8 V4 M44 8 V4 M50 8 V4 M56 8 V4" stroke="#c8ced2" stroke-width="2"/>',
+  bor:'<rect x="6" y="6" width="60" height="36" rx="3" fill="#2f6b3c"/><rect x="9" y="9" width="54" height="7" fill="#1f8a4a"/><rect x="9" y="32" width="54" height="7" fill="#1f8a4a"/><rect x="22" y="18" width="28" height="12" rx="1" fill="#1d3c8c"/>',
+  usb:'<path d="M6 24 C 24 24, 30 12, 48 12" stroke="#2b3035" stroke-width="5" fill="none"/><rect x="48" y="6" width="18" height="12" rx="2" fill="#a8b3ba"/>',
+  ps:'<rect x="10" y="10" width="44" height="30" rx="4" fill="#2b3035"/><path d="M54 25 H68" stroke="#2b3035" stroke-width="5"/><text x="32" y="30" font-size="10" fill="#c9d1d6" text-anchor="middle" font-family="Inter,sans-serif">5V</text>',
+  p4:'<rect x="14" y="14" width="30" height="22" rx="3" fill="#2a2a2a"/><circle cx="22" cy="25" r="5" fill="#555"/><rect x="44" y="16" width="16" height="18" rx="2" fill="#2f7d3c"/><circle cx="52" cy="21" r="2.5" fill="#cfd6da"/><circle cx="52" cy="29" r="2.5" fill="#cfd6da"/>',
+  sw:'<path d="M4 26 H22 M50 26 H68" stroke="#2b3035" stroke-width="5"/><rect x="22" y="16" width="28" height="20" rx="4" fill="#3a4148"/><rect x="30" y="11" width="12" height="7" rx="2" fill="#e5484d"/>',
+  cap:'<rect x="26" y="6" width="20" height="32" rx="4" fill="#2457c9"/><rect x="40" y="6" width="5" height="32" fill="#c9d6f2"/><path d="M31 38 V46 M41 38 V44" stroke="#9aa6ae" stroke-width="2"/>',
+  usbf:'<rect x="8" y="14" width="30" height="20" rx="2" fill="#a8b3ba"/><rect x="14" y="20" width="18" height="6" fill="#2b3035"/><rect x="38" y="15" width="24" height="18" rx="2" fill="#2f7d3c"/><circle cx="46" cy="24" r="2.5" fill="#cfd6da"/><circle cx="55" cy="24" r="2.5" fill="#cfd6da"/>',
+  fio:'<path d="M4 18 C 26 4, 46 32, 68 16" stroke="#e5484d" stroke-width="5" fill="none"/><path d="M4 28 C 26 14, 46 42, 68 26" stroke="#2b3035" stroke-width="5" fill="none"/>',
+  wg:'<rect x="10" y="10" width="16" height="30" rx="2" fill="#e9eef1"/><rect x="12" y="12" width="12" height="7" rx="1" fill="#f28c28"/><rect x="28" y="10" width="16" height="30" rx="2" fill="#e9eef1"/><rect x="30" y="12" width="12" height="7" rx="1" fill="#f28c28"/><rect x="46" y="10" width="16" height="30" rx="2" fill="#e9eef1"/><rect x="48" y="12" width="12" height="7" rx="1" fill="#f28c28"/>',
+  ext:'<rect x="6" y="18" width="12" height="12" rx="2" fill="#2a2a2a"/><path d="M18 21 H66" stroke="#ffa630" stroke-width="2.5"/><path d="M18 24 H66" stroke="#e5484d" stroke-width="2.5"/><path d="M18 27 H66" stroke="#8a5a3a" stroke-width="2.5"/>',
+  jmp:'<path d="M8 12 C 30 12, 40 36, 64 36" stroke="#2457c9" stroke-width="3" fill="none"/><path d="M8 22 C 30 22, 40 44, 64 44" stroke="#ffa630" stroke-width="3" fill="none"/><rect x="4" y="8" width="8" height="18" fill="#2b3035"/>',
+  tm:'<rect x="6" y="14" width="18" height="8" rx="3" fill="#e5484d"/><rect x="28" y="20" width="18" height="8" rx="3" fill="#2b3035"/><rect x="48" y="26" width="18" height="8" rx="3" fill="#2457c9"/>',
+  ab:'<path d="M8 40 C 20 10, 30 10, 36 24 S 52 40, 64 10" stroke="#a8b3ba" stroke-width="4" fill="none"/><path d="M6 12 H40" stroke="#2b3035" stroke-width="4" stroke-linecap="round"/>',
+  pf:'<path d="M22 8 H36 V14 H22 Z" fill="#a8b3ba"/><rect x="27" y="14" width="4" height="28" fill="#c8ced2"/><path d="M44 18 l8 -5 l8 5 v10 l-8 5 l-8 -5 Z" fill="#a8b3ba"/><circle cx="52" cy="23" r="3" fill="#0e171c"/>',
+  vel:'<rect x="8" y="14" width="56" height="20" rx="3" fill="#e9eef1"/><path d="M8 24 H64" stroke="#a8b3ba" stroke-dasharray="3 3" stroke-width="2"/>',
+  cx:'<path d="M10 16 L36 6 L62 16 L36 26 Z" fill="#e2ab70"/><path d="M10 16 V36 L36 46 V26 Z" fill="#c48a52"/><path d="M62 16 V36 L36 46 V26 Z" fill="#a86f3c"/>',
+  mm:'<rect x="20" y="4" width="32" height="42" rx="5" fill="#f2c230"/><rect x="25" y="9" width="22" height="11" rx="2" fill="#c7d8c0"/><circle cx="36" cy="31" r="7" fill="#2b3035"/>',
+  al:'<path d="M10 40 L34 22 M10 22 L34 40" stroke="#e5484d" stroke-width="6" stroke-linecap="round"/><path d="M34 22 L62 10 M34 40 L62 30" stroke="#a8b3ba" stroke-width="4"/>',
+  ch:'<rect x="6" y="20" width="30" height="10" rx="4" fill="#f2c230"/><rect x="36" y="23" width="28" height="4" fill="#a8b3ba"/>',
+  cq:'<path d="M14 14 H50 L56 22 H14 Z" fill="#3a4148"/><rect x="18" y="22" width="12" height="22" rx="3" fill="#3a4148"/><path d="M56 18 H66" stroke="#e9eef1" stroke-width="4"/>'
+};
+ic.nm = '<rect x="14" y="10" width="34" height="34" rx="3" fill="#2b3035"/><rect x="18" y="14" width="26" height="26" rx="2" fill="#4a5258"/><circle cx="31" cy="27" r="6" fill="#b9c2c8"/><rect x="48" y="25" width="16" height="4" fill="#c8ced2"/>';
+ic.drv = '<rect x="16" y="14" width="40" height="26" rx="2" fill="#7a2fb0"/><rect x="26" y="4" width="20" height="12" fill="#a8b3ba"/><path d="M28 4 V16 M34 4 V16 M40 4 V16" stroke="#7d8a94" stroke-width="2"/>';
+ic.gt = '<circle cx="18" cy="24" r="8" fill="#a8b3ba"/><circle cx="50" cy="24" r="18" fill="#c8ced2"/><circle cx="50" cy="24" r="4" fill="#4a5258"/><path d="M18 16 L50 6 M18 32 L50 42" stroke="#2b3035" stroke-width="3"/>';
+ic.hall = '<rect x="8" y="12" width="32" height="24" rx="2" fill="#2457c9"/><rect x="40" y="20" width="8" height="8" fill="#2b3035"/><rect x="54" y="14" width="12" height="20" rx="2" fill="#a8b3ba"/>';
+ic.sr = '<rect x="20" y="6" width="32" height="36" rx="5" fill="#a8b3ba"/><rect x="14" y="36" width="44" height="6" rx="2" fill="#7d8a94"/><path d="M28 6 V0 M34 6 V0 M40 6 V0 M46 6 V0" stroke="#e5484d" stroke-width="2"/>';
+ic.p3 = '<path d="M12 40 H60 L52 28 H20 Z" fill="#37a0b8"/><path d="M20 28 L28 14 H44 L52 28 Z" fill="#5cc3d8"/>';
+ic.ps12 = '<rect x="10" y="10" width="44" height="30" rx="4" fill="#2b3035"/><path d="M54 25 H68" stroke="#2b3035" stroke-width="5"/><text x="32" y="30" font-size="10" fill="#ffc06a" text-anchor="middle" font-family="Inter,sans-serif">12V</text>';
+
+const PL = {
+  m: {n:'Só girar', s:'180° a 270° para os lados, um servo, sem inclinar',
+      pro:'Mais barato e simples. Para girar só 180°, compre o mesmo servo de 270° (custa igual) e limite a ±90° no código; com meia volta para cada lado os fios não enrolam.',
+      con:'Usando o GPIO 15 do ESP32 do rosto, o servo pode dar um tranquinho quando o ESP32 liga e gerar chiado no microfone. A opção de ESP32 só para o motor resolve.',
+      lig:'5V, GND e o sinal do servo (GPIO 15 do ESP32 principal) passam pelo cabo flexível.'},
+  f: {n:'Completo', tag:'recomendado', s:'ESP32 só dos motores, gira 270° e inclina',
+      pro:'Sem pegadinha de pino nem ruído no microfone, e a cabeça olha para cima e para baixo usando olhar.y.',
+      con:'Um ESP32 a mais para gravar e ligar no MQTT.',
+      lig:'As do diagrama abaixo: GPIO 18 no servo de giro e GPIO 19 no de inclinar.'},
+  s: {n:'360° com motor de passo', s:'Gira sem limite e inclina',
+      pro:'Olha em volta sem limite, com movimento muito suave e silencioso.',
+      con:'Mais caro e trabalhoso: peças impressas em 3D, duas fontes, slip ring e uma rotina para achar a frente ao ligar.',
+      lig:'TMC2209 com STEP no GPIO 18, DIR no 19 e EN no 23; servo de inclinar no GPIO 21; sensor hall no GPIO 34. GND das duas fontes juntos.'}
+};
+const A = (q,a,b) => ({m:[q,a,b], f:[q,a,b], s:[q,a,b]});
+/* id, ícone, nome, função, dica, pule se já tiver, {plano: [qtd, min, max]} */
+const G = [
+  ['Movimento', [
+    ['pan','ds','Servo DS3218MG 270°','Gira a cabeça para os lados','Confirme "270°" no anúncio. Costuma vir com suporte em U e braço metálico. Compre de vendedor bem avaliado.',0,{m:[1,60,95],f:[1,60,95]}],
+    ['nema','nm','Motor de passo NEMA17 (17HS4401)','Gira a cabeça sem limite','Modelo de 40 mm e 1,7 A, com cabo de 4 fios.',0,{s:[1,60,90]}],
+    ['tmc','drv','Driver TMC2209 com dissipador','Move o NEMA17 em silêncio','Liga no ESP32 por 3 fios (STEP, DIR, EN). A corrente se ajusta no trimpot.',0,{s:[1,35,60]}],
+    ['gt2','gt','Kit polias GT2 de 20 e 60 dentes + correia fechada','Redução 3:1 entre motor e prato','Dá mais força e precisão. A correia fechada evita emenda.',0,{s:[1,30,50]}],
+    ['tilt','ds','Servo DS3218MG 180°','Inclina a cabeça','A versão de 180° basta: a cabeça só inclina uns 35° para cima e para baixo.',0,{f:[1,55,90],s:[1,55,90]}],
+    ['pt','pt','Kit suporte pan-tilt de alumínio para servo padrão','Liga o pescoço à cabeça e segura o servo de inclinar','Busque "suporte pan tilt servo MG996R": é o mesmo tamanho do DS3218.',0,{f:[1,25,40],s:[1,25,40]}],
+    ['rol','ls','Rolamento giratório (lazy susan) 15 cm','Segura o peso da cabeça','Loja de ferragens ou online. O motor só gira; quem aguenta o peso é o rolamento.',0,A(1,15,25)],
+    ['slip','sr','Slip ring 12 vias com flange','Passa os fios sem enrolar','Cada via aguenta uns 2 A: junte 3 vias para o 5V e 3 para o GND.',0,{s:[1,50,90]}],
+    ['hall','hall','Módulo sensor hall + ímã de neodímio','Acha a frente ao ligar','O motor de passo não sabe onde está: ao ligar, ele gira até o sensor ver o ímã.',0,{s:[1,8,15]}],
+    ['impr','p3','Peças impressas em 3D (polia, prato e slip ring)','Une polia grande, prato e slip ring','Serviço de impressão sob encomenda, ou a impressora de alguém conhecido.',0,{s:[1,50,150]}]
+  ]],
+  ['Controle', [
+    ['esp','esp','ESP32 DevKit V1 30 pinos, com pinos soldados','ESP32 só dos motores','Evite os que vêm com os pinos soltos na embalagem.',0,{f:[1,35,50],s:[1,35,50]}],
+    ['bor','bor','Placa de expansão com bornes para ESP32 30 pinos','Cada pino vira um parafuso','Confira se é a versão de 30 pinos, igual ao ESP32 que você comprar.',0,{f:[1,25,40],s:[1,25,40]}],
+    ['usb','usb','Cabo USB de dados (micro-USB ou USB-C, conforme a placa)','Gravar o código no ESP32 novo','Cabo só de carga não grava. Se o seu atual já grava o ESP32 principal, serve.',1,{f:[1,10,15],s:[1,10,15]}]
+  ]],
+  ['Energia', [
+    ['f5','ps','Fonte 5V 5A com plugue P4','Alimenta o servo e o ESP32','Fonte de tomada pronta, plugue 5,5 × 2,1 mm.',0,{m:[1,35,50]}],
+    ['fonte','ps','Fonte 5V 10A bivolt com plugue P4','Alimenta tudo','Folga para os dois servos, os dois ESP32, o som e a câmera. Plugue 5,5 × 2,1 mm.',0,{f:[1,60,90]}],
+    ['f6','ps','Fonte 5V 6A com plugue P4','ESP32s, servo de inclinar e câmera','O motor de passo fica na outra fonte.',0,{s:[1,40,60]}],
+    ['f12','ps12','Fonte 12V 3A com plugue P4','Só para o motor de passo','Liga no TMC2209. O GND dela vai junto com o GND do 5V.',0,{s:[1,30,45]}],
+    ['p4','p4','Adaptador P4 fêmea com borne','Liga a fonte sem solda','Dois parafusos: + e −. Um por fonte.',0,{m:[1,3,5],f:[1,3,5],s:[2,6,10]}],
+    ['sw','sw','Interruptor P4 em linha (macho e fêmea)','Liga e desliga','Encaixa entre a fonte e o adaptador com borne. Um por fonte.',0,{m:[1,5,10],f:[1,5,10],s:[2,10,20]}],
+    ['cap','cap','Capacitor eletrolítico 1000 µF 25V','Segura os picos dos servos','Perto de cada servo, entre +5V e GND. A faixa clara vai no GND.',0,{m:[1,2,5],f:[2,3,6],s:[1,2,5]}],
+    ['cap100','cap','Capacitor eletrolítico 100 µF 35V','Protege o driver TMC2209','Obrigatório na entrada de 12V do driver, o mais perto possível.',0,{s:[1,2,4]}],
+    ['usbf','usbf','Adaptador USB fêmea com borne','Alimenta a câmera pelo trilho','Só se a câmera usa carregador USB de 5V. Se usa 12V, mantenha a fonte dela.',0,{f:[1,5,10],s:[1,5,10]}]
+  ]],
+  ['Fiação', [
+    ['cabo','fio','Cabo paralelo 2 × 0,75 mm², 3 m','Trilhos de +5V e GND','O fio vermelho e preto de loja de material elétrico. Jumper é fino demais para a corrente dos motores.',0,A(1,10,18)],
+    ['wago','wg','Conectores tipo Wago 221 de 3 e 5 vias','Emendas sem solda','Abre a alavanca, enfia o fio, fecha. Não solta com a vibração.',0,{m:[10,15,25],f:[10,20,30],s:[15,25,40]}],
+    ['ext','ext','Extensor de servo (30 a 50 cm)','Liga os servos sem cortar o cabo deles','Corte ao meio: o conector encaixa no servo, as pontas vão nos Wago e nos bornes.',0,{m:[1,5,10],f:[2,8,15],s:[1,5,10]}],
+    ['jmp','jmp','Kit de jumpers','Testes na bancada','Útil para testar antes de montar.',1,A(1,10,15)],
+    ['termo','tm','Kit de termorretrátil','Isola emendas e pontas','Um isqueiro ou secador quente resolve.',0,A(1,10,15)],
+    ['esp2','ab','Espiral organizadora e abraçadeiras','Fios sem enroscar','Junta os fios que sobem para a cabeça.',0,A(1,5,10)]
+  ]],
+  ['Montagem', [
+    ['paraf','pf','Kit de parafusos M3 com porcas e espaçadores de nylon','Base, rolamento, placas e cabeça','Um sortido de 10 a 20 mm resolve tudo.',0,A(1,15,25)],
+    ['vel','vel','Fita dupla face ou velcro adesivo','Prender fonte e placas','Velcro deixa tirar as peças depois.',0,A(1,5,10)],
+    ['estr','cx','MDF 6 mm ou caixa plástica para base e cabeça','Corpo do Cerberus','Impressão 3D sob encomenda sai R$ 50–150, se preferir.',1,A(1,20,40)]
+  ]],
+  ['Ferramentas', [
+    ['mult','mm','Multímetro básico (DT-830B)','Conferir tensão e polaridade','Evita a maioria dos erros antes de ligar.',1,A(1,25,35)],
+    ['alic','al','Alicate desencapador','Descascar os fios','Faz pontas limpas para Wago e bornes.',1,A(1,20,35)],
+    ['chave','ch','Chave de fenda pequena','Apertar os bornes','Ponta de 2 a 3 mm.',1,A(1,5,10)],
+    ['cola','cq','Pistola de cola quente com bastões','Travar cabos e conectores','Um ponto de cola em cada conector evita que solte.',1,A(1,15,25)]
+  ]]
+];
+PL.d = {...PL.m, con:'Um ESP32 a mais para gravar e ligar no MQTT.', lig:'5V e GND sobem pelo cabo flexível. O sinal sai do GPIO 18 do ESP32 dos motores, que fica parado na base.'};
+for (const [, items] of G) for (const i of items) {
+  if (i[6].m) i[6].d = i[6].m;
+  if (['esp','bor','usb'].includes(i[0])) i[6].d = i[6].f;
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = n => 'R$ ' + n.toLocaleString('pt-BR');
+const KEY = 'cerberus-cabeca-compras-v1';
+let st = {have:{}, plan:'f', dedic:false};
+const load = d => {
+  let s = d && d.have ? d : null;
+  if (!s) { try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {} }
+  if (s && s.have) st = {have:s.have, plan: ['m','f','s'].includes(s.plan) ? s.plan : 'f', dedic: !!s.dedic};
+};
+const K = () => st.plan === 'm' && st.dedic ? 'd' : st.plan;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {} };
+window.claude?.hot?.snapshot?.(() => st);
+
+const all = G.flatMap(([g, items]) => items.map(i => ({g, i})));
+const sumPlan = (p, skipHave, skipOpt) => {
+  let mn = 0, mx = 0, n = 0;
+  for (const {i} of all) {
+    const v = i[6][p];
+    if (!v || (skipHave && st.have[i[0]]) || (skipOpt && i[5])) continue;
+    mn += v[1]; mx += v[2]; n++;
+  }
+  return [mn, mx, n];
+};
+const plansEl = document.getElementById('plans');
+const topMax = Math.max(...Object.keys(PL).map(p => sumPlan(p)[1]));
+const drawPlans = () => {
+  plansEl.innerHTML = ['m','f','s'].map(k => {
+    const p = PL[k], e = k === 'm' && st.dedic ? 'd' : k, [a, b] = sumPlan(e), [c, d] = sumPlan(e, false, true);
+    return `<button type="button" class="plan" id="pl-${k}" data-p="${k}" aria-pressed="${st.plan === k}"><b>${esc(p.n)}${p.tag ? `<em>${esc(p.tag)}</em>` : ''}</b><small>${esc(p.s)}${e === 'd' ? ', com ESP32 só para o motor' : ''}</small><span class="pb"><i style="width:${Math.round(b / topMax * 100)}%"></i></span><span class="pv">${brl(a)}–${b}</span><small>com tudo; ou ${brl(c)}–${d} se já tiver ferramentas e o que é "pule se já tiver"</small></button>`;
+  }).join('');
+};
+
+const list = document.getElementById('list');
+list.innerHTML = G.map(([g, items]) => `<div class="group" data-g="${esc(g)}"><h3>${esc(g)} <span class="gs"></span></h3><ul class="items">${items.map(i =>
+  `<li class="item" data-id="${i[0]}"><label><input type="checkbox" id="c-${i[0]}" aria-label="Já tenho: ${esc(i[2])}"></label><svg viewBox="0 0 72 48" aria-hidden="true">${ic[i[1]]}</svg><div><b>${esc(i[2])}</b><span class="q"></span>${i[5] ? '<span class="tag">pule se já tiver</span>' : ''}<p><strong>${esc(i[3])}.</strong> ${esc(i[4])}</p></div><div class="pr"></div></li>`
+).join('')}</ul></div>`).join('');
+
+const render = () => {
+  const p = K(), P = PL[p];
+  drawPlans();
+  document.getElementById('dedWrap').style.display = st.plan === 'm' ? '' : 'none';
+  document.getElementById('ded').checked = st.dedic;
+  document.getElementById('pdesc').innerHTML = `<p><strong>A favor:</strong> ${esc(P.pro)}</p><p><strong>Contra:</strong> ${esc(P.con)}</p><p><strong>Ligações:</strong> ${esc(P.lig)}</p>`;
+  const gs = {};
+  for (const {g, i} of all) {
+    const li = list.querySelector(`[data-id="${i[0]}"]`), v = i[6][p], done = !!st.have[i[0]];
+    li.classList.toggle('off', !v); li.classList.toggle('done', done);
+    document.getElementById('c-' + i[0]).checked = done;
+    gs[g] = gs[g] || [0, 0, 0];
+    if (!v) continue;
+    li.querySelector('.q').textContent = '× ' + v[0];
+    li.querySelector('.pr').textContent = `${v[1]}–${v[2]}`;
+    if (!done) { gs[g][0] += v[1]; gs[g][1] += v[2]; }
+    gs[g][2]++;
+  }
+  document.querySelectorAll('.group[data-g]').forEach(el => {
+    const v = gs[el.dataset.g];
+    el.style.display = v[2] ? '' : 'none';
+    el.querySelector('.gs').textContent = v[1] ? `${brl(v[0])}–${v[1]}` : 'tudo certo';
+  });
+  const [mn, mx, n] = sumPlan(p, true);
+  document.getElementById('sumLbl').textContent = `Falta comprar · plano ${P.n}`;
+  document.getElementById('tot').textContent = n ? `${brl(mn)}–${mx}` : 'Nada!';
+  document.getElementById('cnt').textContent = n ? `${n} ${n === 1 ? 'item' : 'itens'}` : 'Você tem tudo para montar.';
+};
+plansEl.addEventListener('click', e => { const b = e.target.closest('.plan'); if (!b) return; st.plan = b.dataset.p; save(); render(); });
+document.getElementById('ded').addEventListener('change', e => { st.dedic = e.target.checked; save(); render(); });
+list.addEventListener('change', e => { const li = e.target.closest('.item'); if (!li) return; st.have[li.dataset.id] = e.target.checked; save(); render(); });
+document.getElementById('reset').addEventListener('click', () => { st.have = {}; save(); render(); document.getElementById('copyMsg').textContent = 'Tudo desmarcado.'; });
+document.getElementById('copy').addEventListener('click', async () => {
+  const p = K(), lines = [`Cerberus · cabeça motorizada · plano ${PL[p].n}`];
+  for (const [g, items] of G) {
+    const rest = items.filter(i => i[6][p] && !st.have[i[0]]);
+    if (!rest.length) continue;
+    lines.push('', g.toUpperCase());
+    rest.forEach(i => { const v = i[6][p]; lines.push(`[ ] ${i[2]} (x${v[0]}) · R$ ${v[1]}–${v[2]}`); });
+  }
+  lines.push('', 'Total: ' + document.getElementById('tot').textContent);
+  const msg = document.getElementById('copyMsg');
+  try { await navigator.clipboard.writeText(lines.join('\n')); msg.textContent = 'Lista copiada.'; }
+  catch (e) { msg.textContent = 'Não deu para copiar aqui. Tente abrir a página no navegador.'; }
+});
+const start = d => { load(d); render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+/* simulação */
+const $ = id => document.getElementById(id);
+const C = {x:210,y:175}, FOV = 30;
+const s = {mode:'seguir', motor:'270', h:0, p:55, dir:1, pause:0};
+const lim = () => s.motor==='270' ? 130 : 85;
+const wrap = a => ((a+540)%360)-180;
+const pt = (r,a) => [C.x + r*Math.sin(a*Math.PI/180), C.y - r*Math.cos(a*Math.PI/180)];
+const sector = (r0,r1,a0,a1) => {
+  const big = (a1-a0)>180?1:0, [x0,y0]=pt(r1,a0), [x1,y1]=pt(r1,a1), [x2,y2]=pt(r0,a1), [x3,y3]=pt(r0,a0);
+  return `M${x0} ${y0}A${r1} ${r1} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
+};
+const drawDead = () => {
+  const L = lim() + FOV;
+  $('dead').setAttribute('d', sector(76,150,L,360-L));
+  const [tx,ty] = pt(118,180); $('deadT').setAttribute('x',tx); $('deadT').setAttribute('y',ty+4);
+};
+$('fov').setAttribute('d', `M210 175L${pt(160,-FOV).join(' ')}A160 160 0 0 1 ${pt(160,FOV).join(' ')}Z`);
+drawDead();
+const press = (box, attr, val) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[attr]===val));
+$('modes').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; s.mode=b.dataset.m; press($('modes'),'m',s.mode); });
+$('motors').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; s.motor=b.dataset.mt; press($('motors'),'mt',s.motor); s.h=Math.max(-lim(),Math.min(lim(),s.h)); drawDead(); });
+$('pessoa').addEventListener('input', e => { s.p = +e.target.value; });
+const svg = $('top');
+const fromPointer = e => {
+  const r = svg.getBoundingClientRect(), x = (e.clientX-r.left)/r.width*420 - C.x, y = (e.clientY-r.top)/r.height*340 - C.y;
+  s.p = Math.round(Math.atan2(x,-y)*180/Math.PI); $('pessoa').value = s.p;
+};
+let drag = false;
+svg.addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); fromPointer(e); });
+svg.addEventListener('pointermove', e => { if(drag) fromPointer(e); });
+svg.addEventListener('pointerup', () => { drag = false; });
+let last = '';
+const tick = () => {
+  const L = lim(), rel = wrap(s.p - s.h), vis = Math.abs(rel) <= FOV;
+  const olhar = vis ? rel/FOV : null;
+  let estado;
+  if (s.mode==='seguir' && vis) {
+    if (Math.abs(olhar) > 0.12) { s.h += olhar*1.4; estado = 'seguindo'; } else estado = 'olhando a pessoa';
+    if (Math.abs(s.h) >= L && Math.abs(olhar) > 0.12) estado = 'no limite do giro';
+  } else {
+    estado = 'patrulhando';
+    if (s.pause > 0) s.pause--;
+    else { s.h += s.dir*0.6; if (s.h > L-8) { s.dir=-1; s.pause=50; } if (s.h < -L+8) { s.dir=1; s.pause=50; } }
+  }
+  s.h = Math.max(-L, Math.min(L, s.h));
+  $('head').setAttribute('transform', `rotate(${s.h.toFixed(2)} 210 175)`);
+  const [px,py] = pt(130, s.p); $('person').setAttribute('transform', `translate(${px.toFixed(1)} ${py.toFixed(1)})`);
+  const H = Math.round(s.h);
+  $('rH').textContent = H + '°';
+  $('rO').textContent = olhar===null ? 'ninguém à vista' : olhar.toFixed(2);
+  $('rS').textContent = estado;
+  const msg = `cerberus/cabeca/girar  {"pan": ${H}, "tilt": 0}`;
+  if (msg !== last) { $('rM').textContent = msg; last = msg; }
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
